@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics Report Generator</title>
+    <meta name="description" content="Generate filtered analytics reports from your data files">
+    
+    <!-- Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: #1a1a24;
+            --bg-hover: #22222e;
+            --border-color: #2a2a3a;
+            --text-primary: #f0f0f5;
+            --text-secondary: #a0a0b0;
+            --text-muted: #606070;
+            --accent-primary: #6366f1;
+            --accent-secondary: #818cf8;
+            --accent-glow: rgba(99, 102, 241, 0.3);
+            --success: #22c55e;
+            --success-glow: rgba(34, 197, 94, 0.2);
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --gradient-1: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%);
+            --gradient-2: linear-gradient(135deg, #1a1a24 0%, #12121a 100%);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        /* Animated background */
+        .bg-pattern {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: 
+                radial-gradient(circle at 20% 20%, var(--accent-glow) 0%, transparent 40%),
+                radial-gradient(circle at 80% 80%, rgba(139, 92, 246, 0.15) 0%, transparent 40%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+            padding: 2rem 0;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.02em;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 30px var(--accent-glow);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .card-icon {
+            width: 40px;
+            height: 40px;
+            background: var(--gradient-1);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .card-subtitle {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        /* File Upload */
+        .upload-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1rem;
+        }
+
+        .upload-zone {
+            border: 2px dashed var(--border-color);
+            border-radius: 12px;
+            padding: 2rem 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-zone:hover {
+            border-color: var(--accent-primary);
+            background: var(--bg-hover);
+        }
+
+        .upload-zone.dragover {
+            border-color: var(--accent-secondary);
+            background: rgba(99, 102, 241, 0.1);
+        }
+
+        .upload-zone.has-file {
+            border-color: var(--success);
+            background: var(--success-glow);
+        }
+
+        .upload-zone input {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .upload-icon {
+            font-size: 2.5rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .upload-label {
+            font-weight: 500;
+            margin-bottom: 0.25rem;
+        }
+
+        .upload-hint {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .upload-filename {
+            margin-top: 0.75rem;
+            padding: 0.5rem 1rem;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: var(--success);
+            display: none;
+        }
+
+        .upload-zone.has-file .upload-filename {
+            display: inline-block;
+        }
+
+        /* Keywords Input */
+        .input-group {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .input-wrapper {
+            flex: 1;
+            min-width: 250px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+            color: var(--text-secondary);
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 0.875rem 1rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            color: var(--text-primary);
+            font-size: 1rem;
+            font-family: inherit;
+            transition: all 0.3s ease;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        input[type="text"]::placeholder {
+            color: var(--text-muted);
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.875rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            font-family: inherit;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: var(--gradient-1);
+            color: white;
+            box-shadow: 0 4px 15px var(--accent-glow);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px var(--accent-glow);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-hover);
+            border-color: var(--accent-primary);
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #16a34a;
+            transform: translateY(-2px);
+        }
+
+        .action-bar {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin: 2rem 0;
+        }
+
+        /* Progress */
+        .progress-container {
+            display: none;
+            margin: 1.5rem 0;
+        }
+
+        .progress-container.active {
+            display: block;
+        }
+
+        .progress-bar {
+            height: 6px;
+            background: var(--bg-secondary);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-bottom: 0.75rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--gradient-1);
+            border-radius: 3px;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+
+        /* Results */
+        .results-section {
+            display: none;
+        }
+
+        .results-section.active {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-card {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 1.25rem;
+            text-align: center;
+            border: 1px solid var(--border-color);
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-top: 0.25rem;
+        }
+
+        /* Tables */
+        .table-container {
+            overflow-x: auto;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            margin-bottom: 1rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        th, td {
+            padding: 0.875rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background: var(--bg-secondary);
+            font-weight: 600;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            position: sticky;
+            top: 0;
+        }
+
+        tr:hover {
+            background: var(--bg-hover);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        .numeric {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.5rem;
+            overflow-x: auto;
+        }
+
+        .tab {
+            padding: 0.625rem 1rem;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            background: none;
+            border: none;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .tab:hover {
+            color: var(--text-primary);
+            background: var(--bg-hover);
+        }
+
+        .tab.active {
+            color: var(--text-primary);
+            background: var(--accent-primary);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Log Messages */
+        .log-container {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 1rem;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 0.85rem;
+        }
+
+        .log-entry {
+            padding: 0.25rem 0;
+            color: var(--text-secondary);
+        }
+
+        .log-entry.success {
+            color: var(--success);
+        }
+
+        .log-entry.warning {
+            color: var(--warning);
+        }
+
+        .log-entry.error {
+            color: var(--error);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+
+            h1 {
+                font-size: 1.75rem;
+            }
+
+            .card {
+                padding: 1rem;
+            }
+
+            .upload-zone {
+                padding: 1.5rem 1rem;
+            }
+
+            .btn {
+                width: 100%;
+            }
+
+            .action-bar {
+                flex-direction: column;
+            }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-pattern"></div>
+    
+    <div class="container">
+        <header>
+            <h1>📊 Analytics Report Generator</h1>
+            <p class="subtitle">Filter and merge your data files with analytics</p>
+        </header>
+
+        <!-- File Upload Section -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-icon">📁</div>
+                <div>
+                    <div class="card-title">Upload Your Files</div>
+                    <div class="card-subtitle">Drag & drop or click to select</div>
+                </div>
+            </div>
+            
+            <div class="upload-grid">
+                <div class="upload-zone" id="zone-full-data">
+                    <input type="file" accept=".csv" id="file-full-data">
+                    <div class="upload-icon">📄</div>
+                    <div class="upload-label">Full Data (CSV)</div>
+                    <div class="upload-hint">Your raw, unfiltered data</div>
+                    <div class="upload-filename" id="name-full-data"></div>
+                </div>
+                
+                <div class="upload-zone" id="zone-analytics-2025">
+                    <input type="file" accept=".csv" id="file-analytics-2025">
+                    <div class="upload-icon">📈</div>
+                    <div class="upload-label">Analytics 2025 (CSV)</div>
+                    <div class="upload-hint">Current year analytics</div>
+                    <div class="upload-filename" id="name-analytics-2025"></div>
+                </div>
+                
+                <div class="upload-zone" id="zone-analytics-all">
+                    <input type="file" accept=".csv" id="file-analytics-all">
+                    <div class="upload-icon">📊</div>
+                    <div class="upload-label">Analytics All Time (CSV)</div>
+                    <div class="upload-hint">Historical analytics data</div>
+                    <div class="upload-filename" id="name-analytics-all"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Configuration Section -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-icon">⚙️</div>
+                <div>
+                    <div class="card-title">Configuration</div>
+                    <div class="card-subtitle">Set your filter keywords</div>
+                </div>
+            </div>
+            
+            <div class="input-group">
+                <div class="input-wrapper">
+                    <label for="keywords">Filter Keywords (comma separated)</label>
+                    <input type="text" id="keywords" placeholder="e.g., orf, scort, unhcr, sfrc" value="orf, scort, unhcr, sfrc">
+                </div>
+                <div class="input-wrapper">
+                    <label for="filter-column">Filter Column Name</label>
+                    <input type="text" id="filter-column" placeholder="Column to search in" value="Body">
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="action-bar">
+            <button class="btn btn-primary" id="btn-generate" disabled>
+                <span>🚀</span> Generate Report
+            </button>
+            <button class="btn btn-secondary" id="btn-reset">
+                <span>🔄</span> Reset
+            </button>
+        </div>
+
+        <!-- Progress -->
+        <div class="progress-container" id="progress">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill"></div>
+            </div>
+            <div class="progress-text" id="progress-text">Processing...</div>
+        </div>
+
+        <!-- Log Section -->
+        <div class="card" id="log-card" style="display: none;">
+            <div class="card-header">
+                <div class="card-icon">📋</div>
+                <div>
+                    <div class="card-title">Processing Log</div>
+                </div>
+            </div>
+            <div class="log-container" id="log-container"></div>
+        </div>
+
+        <!-- Results Section -->
+        <div class="results-section" id="results">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon">✨</div>
+                    <div>
+                        <div class="card-title">Report Generated</div>
+                        <div class="card-subtitle">View results and download</div>
+                    </div>
+                </div>
+
+                <div class="stats-grid" id="stats-grid"></div>
+
+                <div class="tabs" id="tabs"></div>
+                <div id="tab-contents"></div>
+
+                <div class="action-bar">
+                    <button type="button" class="btn btn-success" id="btn-download">
+                        <span>📥</span> Download Excel Report
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // STATE MANAGEMENT
+        // ==========================================
+        const state = {
+            files: {
+                fullData: null,
+                analytics2025: null,
+                analyticsAll: null
+            },
+            data: {
+                fullData: null,
+                analytics2025: null,
+                analyticsAll: null,
+                merged: null,
+                summary: null,
+                matrixAll: null,
+                matrix2025: null
+            }
+        };
+
+        // ==========================================
+        // DOM ELEMENTS
+        // ==========================================
+        const elements = {
+            fileFullData: document.getElementById('file-full-data'),
+            fileAnalytics2025: document.getElementById('file-analytics-2025'),
+            fileAnalyticsAll: document.getElementById('file-analytics-all'),
+            zoneFullData: document.getElementById('zone-full-data'),
+            zoneAnalytics2025: document.getElementById('zone-analytics-2025'),
+            zoneAnalyticsAll: document.getElementById('zone-analytics-all'),
+            nameFullData: document.getElementById('name-full-data'),
+            nameAnalytics2025: document.getElementById('name-analytics-2025'),
+            nameAnalyticsAll: document.getElementById('name-analytics-all'),
+            keywords: document.getElementById('keywords'),
+            filterColumn: document.getElementById('filter-column'),
+            btnGenerate: document.getElementById('btn-generate'),
+            btnReset: document.getElementById('btn-reset'),
+            btnDownload: document.getElementById('btn-download'),
+            progress: document.getElementById('progress'),
+            progressFill: document.getElementById('progress-fill'),
+            progressText: document.getElementById('progress-text'),
+            logCard: document.getElementById('log-card'),
+            logContainer: document.getElementById('log-container'),
+            results: document.getElementById('results'),
+            statsGrid: document.getElementById('stats-grid'),
+            tabs: document.getElementById('tabs'),
+            tabContents: document.getElementById('tab-contents')
+        };
+
+        // ==========================================
+        // LOGGING
+        // ==========================================
+        function log(message, type = 'info') {
+            elements.logCard.style.display = 'block';
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            elements.logContainer.appendChild(entry);
+            elements.logContainer.scrollTop = elements.logContainer.scrollHeight;
+        }
+
+        function clearLog() {
+            elements.logContainer.innerHTML = '';
+            elements.logCard.style.display = 'none';
+        }
+
+        // ==========================================
+        // FILE HANDLING
+        // ==========================================
+        function setupFileInputs() {
+            const fileConfigs = [
+                { input: elements.fileFullData, zone: elements.zoneFullData, name: elements.nameFullData, key: 'fullData' },
+                { input: elements.fileAnalytics2025, zone: elements.zoneAnalytics2025, name: elements.nameAnalytics2025, key: 'analytics2025' },
+                { input: elements.fileAnalyticsAll, zone: elements.zoneAnalyticsAll, name: elements.nameAnalyticsAll, key: 'analyticsAll' }
+            ];
+
+            fileConfigs.forEach(config => {
+                // File input change
+                config.input.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                        state.files[config.key] = file;
+                        config.zone.classList.add('has-file');
+                        config.name.textContent = file.name;
+                        updateGenerateButton();
+                    }
+                });
+
+                // Drag and drop
+                config.zone.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    config.zone.classList.add('dragover');
+                });
+
+                config.zone.addEventListener('dragleave', () => {
+                    config.zone.classList.remove('dragover');
+                });
+
+                config.zone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    config.zone.classList.remove('dragover');
+                    const file = e.dataTransfer.files[0];
+                    if (file) {
+                        state.files[config.key] = file;
+                        config.zone.classList.add('has-file');
+                        config.name.textContent = file.name;
+                        config.input.files = e.dataTransfer.files;
+                        updateGenerateButton();
+                    }
+                });
+            });
+        }
+
+        function updateGenerateButton() {
+            const hasFullData = state.files.fullData !== null;
+            elements.btnGenerate.disabled = !hasFullData;
+        }
+
+        // ==========================================
+        // PROGRESS
+        // ==========================================
+        function showProgress(visible = true) {
+            elements.progress.classList.toggle('active', visible);
+        }
+
+        function updateProgress(percent, text) {
+            elements.progressFill.style.width = `${percent}%`;
+            elements.progressText.textContent = text;
+        }
+
+        // ==========================================
+        // DATA PROCESSING FUNCTIONS
+        // ==========================================
+
+        function readCSV(file) {
+            return new Promise((resolve, reject) => {
+                Papa.parse(file, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: (results) => resolve(results.data),
+                    error: (error) => reject(error)
+                });
+            });
+        }
+
+        function readAnalyticsCSV(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    let content = e.target.result;
+                    
+                    // Skip Google Analytics metadata lines (lines starting with #)
+                    const lines = content.split('\n');
+                    let dataStartIndex = 0;
+                    for (let i = 0; i < lines.length; i++) {
+                        const trimmed = lines[i].trim();
+                        // Skip empty lines and comment lines at the start
+                        if (trimmed === '' || trimmed.startsWith('#')) {
+                            dataStartIndex = i + 1;
+                        } else {
+                            break; // Found the first real data line (header)
+                        }
+                    }
+                    
+                    if (dataStartIndex > 0) {
+                        log(`Skipped ${dataStartIndex} metadata line(s) in ${file.name}`, 'info');
+                        content = lines.slice(dataStartIndex).join('\n');
+                    }
+                    
+                    Papa.parse(content, {
+                        header: true,
+                        skipEmptyLines: true,
+                        complete: (results) => resolve(results.data),
+                        error: (error) => reject(error)
+                    });
+                };
+                reader.onerror = (error) => reject(error);
+                reader.readAsText(file);
+            });
+        }
+
+        function cleanAnalyticsTitle(title) {
+            if (!title) return "";
+            return String(title).split(' | ')[0].trim();
+        }
+
+        function getAnalyticsAgg(data, suffix) {
+            if (!data || data.length === 0) {
+                log(`Analytics ${suffix}: No data rows found`, 'warning');
+                return [];
+            }
+
+            // Find columns with flexible matching
+            const cols = Object.keys(data[0]);
+            log(`Analytics ${suffix} columns found: ${cols.slice(0, 5).join(', ')}${cols.length > 5 ? '...' : ''}`, 'info');
+            
+            // Flexible column matching - try multiple possible names
+            const viewsCol = cols.find(c => 
+                c.toLowerCase().includes('views') && !c.toLowerCase().includes('per')
+            );
+            const eventsCol = cols.find(c => 
+                c.toLowerCase().includes('event') && c.toLowerCase().includes('count')
+            );
+            
+            // Try multiple possible title column names
+            const titleColCandidates = [
+                'Page title and screen class',
+                'Page title',
+                'Page Title',
+                'Title',
+                'page_title',
+                'pagePath'
+            ];
+            const titleCol = cols.find(c => 
+                titleColCandidates.some(candidate => c.toLowerCase().includes(candidate.toLowerCase()))
+            ) || cols.find(c => c.toLowerCase().includes('title')) || cols[0];
+            
+            // Try multiple possible path column names
+            const pathColCandidates = [
+                'Page path and screen class',
+                'Page path',
+                'Page Path',
+                'Path',
+                'page_path',
+                'pagePath'
+            ];
+            const pathCol = cols.find(c => 
+                pathColCandidates.some(candidate => c.toLowerCase().includes(candidate.toLowerCase()))
+            ) || cols.find(c => c.toLowerCase().includes('path'));
+
+            log(`Analytics ${suffix} - Title column: "${titleCol || 'NOT FOUND'}", Views: "${viewsCol || 'NOT FOUND'}", Events: "${eventsCol || 'NOT FOUND'}"`, viewsCol && titleCol ? 'success' : 'warning');
+            
+            if (!titleCol) {
+                log(`Analytics ${suffix}: Could not find a title column. Available: ${cols.join(', ')}`, 'error');
+                return [];
+            }
+
+            // Group and aggregate
+            const grouped = {};
+            data.forEach(row => {
+                const cleanTitle = cleanAnalyticsTitle(row[titleCol]);
+                if (!cleanTitle) return;
+
+                if (!grouped[cleanTitle]) {
+                    grouped[cleanTitle] = {
+                        clean_title: cleanTitle,
+                        [`Views_${suffix}`]: 0,
+                        [`Events_${suffix}`]: 0,
+                        [`Path_${suffix}`]: row[pathCol] || ''
+                    };
+                }
+
+                if (viewsCol) {
+                    grouped[cleanTitle][`Views_${suffix}`] += parseFloat(row[viewsCol]) || 0;
+                }
+                if (eventsCol) {
+                    grouped[cleanTitle][`Events_${suffix}`] += parseFloat(row[eventsCol]) || 0;
+                }
+            });
+
+            return Object.values(grouped);
+        }
+
+        function filterByKeywords(data, keywordsStr, columnName) {
+            if (!data || data.length === 0) return [];
+            
+            // Check if column exists
+            if (!data[0].hasOwnProperty(columnName)) {
+                log(`Warning: Column '${columnName}' not found in data. Returning all rows.`, 'warning');
+                return data;
+            }
+
+            const keywords = keywordsStr.split(',').map(k => k.trim().toLowerCase()).filter(k => k);
+            if (keywords.length === 0) return data;
+
+            const filtered = data.filter(row => {
+                const value = String(row[columnName] || '').toLowerCase();
+                return keywords.some(keyword => value.includes(keyword));
+            });
+
+            log(`Filtering complete: Found ${filtered.length} rows matching keywords out of ${data.length} total.`, 'success');
+            return filtered;
+        }
+
+        // Helper to normalize titles for matching
+        function normalizeTitle(title) {
+            if (!title) return '';
+            return String(title)
+                .toLowerCase()
+                .trim()
+                .replace(/\s+/g, ' ')  // normalize whitespace
+                .replace(/[""'']/g, "'")  // normalize quotes
+                .replace(/–—/g, '-');  // normalize dashes
+        }
+
+        function mergeData(main, analytics2025, analyticsAll) {
+            if (!main || main.length === 0) return [];
+            
+            // Detect the title column in main data flexibly
+            const mainCols = Object.keys(main[0]);
+            log(`Main data columns: ${mainCols.join(', ')}`, 'info');
+            
+            const titleColCandidates = ['Title', 'Headline', 'Page Title', 'Page title', 'Name', 'Article Title', 'Article'];
+            let mainTitleCol = mainCols.find(c => 
+                titleColCandidates.some(candidate => c.toLowerCase() === candidate.toLowerCase())
+            );
+            // Fallback: find any column with 'title' in the name
+            if (!mainTitleCol) {
+                mainTitleCol = mainCols.find(c => c.toLowerCase().includes('title'));
+            }
+            // Last resort: use first column
+            if (!mainTitleCol) {
+                mainTitleCol = mainCols[0];
+                log(`Could not find title column, using first column: "${mainTitleCol}"`, 'warning');
+            } else {
+                log(`Using title column from main data: "${mainTitleCol}"`, 'success');
+            }
+            
+            // Build normalized lookup maps for faster matching
+            const analytics2025Map = new Map();
+            const analyticsAllMap = new Map();
+            
+            analytics2025.forEach(a => {
+                analytics2025Map.set(normalizeTitle(a.clean_title), a);
+            });
+            analyticsAll.forEach(a => {
+                analyticsAllMap.set(normalizeTitle(a.clean_title), a);
+            });
+            
+            let matchCount2025 = 0;
+            let matchCountAll = 0;
+            let noMatchSamples = [];
+            
+            const merged = main.map(row => {
+                const title = row[mainTitleCol] || '';
+                const normalizedTitle = normalizeTitle(title);
+                
+                // Find matching analytics data using normalized lookup
+                const match2025 = analytics2025Map.get(normalizedTitle) || {};
+                const matchAll = analyticsAllMap.get(normalizedTitle) || {};
+
+                if (Object.keys(match2025).length > 0) matchCount2025++;
+                if (Object.keys(matchAll).length > 0) matchCountAll++;
+                
+                // Track unmatched for debugging
+                if (Object.keys(match2025).length === 0 && Object.keys(matchAll).length === 0) {
+                    if (noMatchSamples.length < 5) {
+                        noMatchSamples.push(title.substring(0, 50));
+                    }
+                }
+
+                const mergedRow = { ...row };
+                
+                // Add analytics columns
+                mergedRow['Views_2025'] = match2025['Views_2025'] || 0;
+                mergedRow['Events_2025'] = match2025['Events_2025'] || 0;
+                mergedRow['Views_All_Time'] = matchAll['Views_All_Time'] || 0;
+                mergedRow['Events_All_Time'] = matchAll['Events_All_Time'] || 0;
+
+                // Fill URL if missing
+                if (!mergedRow['URL']) {
+                    mergedRow['URL'] = match2025['Path_2025'] || matchAll['Path_All_Time'] || '';
+                }
+
+                return mergedRow;
+            });
+            
+            // Log match statistics
+            log(`Title matching: ${matchCount2025}/${main.length} matched 2025, ${matchCountAll}/${main.length} matched All Time`, 
+                matchCount2025 > 0 || matchCountAll > 0 ? 'success' : 'warning');
+            
+            if (noMatchSamples.length > 0 && (matchCount2025 === 0 && matchCountAll === 0)) {
+                log(`Sample unmatched main titles: ${noMatchSamples.join(' | ')}`, 'warning');
+                if (analytics2025.length > 0) {
+                    const sampleAnalyticsTitles = analytics2025.slice(0, 3).map(a => a.clean_title.substring(0, 50));
+                    log(`Sample analytics titles: ${sampleAnalyticsTitles.join(' | ')}`, 'warning');
+                    log(`Hint: Titles in your main CSV must match the "Page title" from Google Analytics exactly`, 'warning');
+                }
+            }
+            
+            return merged;
+        }
+
+        function generateSummary(data) {
+            const numericCols = ['Views_2025', 'Events_2025', 'Views_All_Time', 'Events_All_Time'];
+            
+            // Grand total
+            const total = { Category: 'Grand Total' };
+            numericCols.forEach(col => {
+                total[col] = data.reduce((sum, row) => sum + (parseFloat(row[col]) || 0), 0);
+            });
+
+            const summary = [total];
+
+            // By Language
+            if (data.length > 0 && data[0].hasOwnProperty('Language')) {
+                const byLanguage = {};
+                data.forEach(row => {
+                    const lang = row['Language'] || 'Unknown';
+                    if (!byLanguage[lang]) {
+                        byLanguage[lang] = { Category: 'By Language', Language: lang };
+                        numericCols.forEach(col => byLanguage[lang][col] = 0);
+                    }
+                    numericCols.forEach(col => {
+                        byLanguage[lang][col] += parseFloat(row[col]) || 0;
+                    });
+                });
+                summary.push(...Object.values(byLanguage));
+            }
+
+            // By Content Type
+            if (data.length > 0 && data[0].hasOwnProperty('Content type')) {
+                const byType = {};
+                data.forEach(row => {
+                    const type = row['Content type'] || 'Unknown';
+                    if (!byType[type]) {
+                        byType[type] = { Category: 'By Content Type', 'Content type': type };
+                        numericCols.forEach(col => byType[type][col] = 0);
+                    }
+                    numericCols.forEach(col => {
+                        byType[type][col] += parseFloat(row[col]) || 0;
+                    });
+                });
+                summary.push(...Object.values(byType));
+            }
+
+            return summary;
+        }
+
+        function createMatrix(data, valueCols) {
+            if (!data || data.length === 0) return null;
+            if (!data[0].hasOwnProperty('Content type') || !data[0].hasOwnProperty('Language')) {
+                return null;
+            }
+
+            const validCols = valueCols.filter(col => data[0].hasOwnProperty(col));
+            if (validCols.length === 0) return null;
+
+            const matrix = {};
+            const languages = new Set();
+            const contentTypes = new Set();
+
+            // Collect all languages and content types
+            data.forEach(row => {
+                languages.add(row['Language'] || 'Unknown');
+                contentTypes.add(row['Content type'] || 'Unknown');
+            });
+
+            // Initialize matrix
+            contentTypes.forEach(type => {
+                matrix[type] = {};
+                languages.forEach(lang => {
+                    matrix[type][lang] = {};
+                    validCols.forEach(col => matrix[type][lang][col] = 0);
+                });
+            });
+
+            // Fill matrix
+            data.forEach(row => {
+                const type = row['Content type'] || 'Unknown';
+                const lang = row['Language'] || 'Unknown';
+                validCols.forEach(col => {
+                    matrix[type][lang][col] += parseFloat(row[col]) || 0;
+                });
+            });
+
+            return {
+                matrix,
+                languages: Array.from(languages).sort(),
+                contentTypes: Array.from(contentTypes).sort(),
+                valueCols: validCols
+            };
+        }
+
+        // ==========================================
+        // REPORT GENERATION
+        // ==========================================
+
+        async function generateReport() {
+            clearLog();
+            showProgress(true);
+            elements.results.classList.remove('active');
+
+            try {
+                // Step 1: Load full data CSV
+                updateProgress(10, 'Loading full data CSV...');
+                log('Loading and parsing full data CSV...');
+                state.data.fullData = await readCSV(state.files.fullData);
+                log(`Loaded ${state.data.fullData.length} rows from full data`, 'success');
+
+                // Step 2: Filter by keywords
+                updateProgress(25, 'Filtering data by keywords...');
+                const keywords = elements.keywords.value;
+                const filterColumn = elements.filterColumn.value || 'Body';
+                log(`Filtering by keywords: ${keywords}`);
+                const filteredData = filterByKeywords(state.data.fullData, keywords, filterColumn);
+
+                if (filteredData.length === 0) {
+                    log('Warning: No data found matching those keywords.', 'warning');
+                }
+
+                // Step 3: Load Analytics 2025
+                updateProgress(40, 'Loading Analytics 2025...');
+                if (state.files.analytics2025) {
+                    log('Loading Analytics 2025 CSV...');
+                    const raw2025 = await readAnalyticsCSV(state.files.analytics2025);
+                    state.data.analytics2025 = getAnalyticsAgg(raw2025, '2025');
+                    log(`Processed ${state.data.analytics2025.length} analytics entries for 2025`, 'success');
+                } else {
+                    state.data.analytics2025 = [];
+                    log('No Analytics 2025 file provided', 'warning');
+                }
+
+                // Step 4: Load Analytics All Time
+                updateProgress(55, 'Loading Analytics All Time...');
+                if (state.files.analyticsAll) {
+                    log('Loading Analytics All Time CSV...');
+                    const rawAll = await readAnalyticsCSV(state.files.analyticsAll);
+                    state.data.analyticsAll = getAnalyticsAgg(rawAll, 'All_Time');
+                    log(`Processed ${state.data.analyticsAll.length} analytics entries for All Time`, 'success');
+                } else {
+                    state.data.analyticsAll = [];
+                    log('No Analytics All Time file provided', 'warning');
+                }
+
+                // Step 5: Merge data
+                updateProgress(70, 'Merging data...');
+                log('Merging filtered data with analytics...');
+                state.data.merged = mergeData(
+                    filteredData,
+                    state.data.analytics2025,
+                    state.data.analyticsAll
+                );
+                log(`Merged data contains ${state.data.merged.length} rows`, 'success');
+
+                // Step 6: Generate summaries
+                updateProgress(85, 'Generating summaries...');
+                log('Generating summary statistics...');
+                state.data.summary = generateSummary(state.data.merged);
+
+                // Step 7: Create matrices
+                log('Creating matrices...');
+                state.data.matrixAll = createMatrix(state.data.merged, ['Views_All_Time', 'Events_All_Time']);
+                state.data.matrix2025 = createMatrix(state.data.merged, ['Views_2025', 'Events_2025']);
+
+                // Step 8: Display results
+                updateProgress(100, 'Done!');
+                log('Report generated successfully!', 'success');
+                
+                displayResults();
+
+            } catch (error) {
+                log(`Error: ${error.message}`, 'error');
+                console.error(error);
+            } finally {
+                setTimeout(() => showProgress(false), 500);
+            }
+        }
+
+        // ==========================================
+        // DISPLAY RESULTS
+        // ==========================================
+
+        function formatNumber(num) {
+            return new Intl.NumberFormat().format(Math.round(num));
+        }
+
+        function displayResults() {
+            const merged = state.data.merged;
+            const summary = state.data.summary;
+            const grandTotal = summary[0];
+
+            // Stats Grid
+            elements.statsGrid.innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-value">${formatNumber(merged.length)}</div>
+                    <div class="stat-label">Matching Records</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${formatNumber(grandTotal['Views_2025'] || 0)}</div>
+                    <div class="stat-label">Views (2025)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${formatNumber(grandTotal['Events_2025'] || 0)}</div>
+                    <div class="stat-label">Events (2025)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${formatNumber(grandTotal['Views_All_Time'] || 0)}</div>
+                    <div class="stat-label">Views (All Time)</div>
+                </div>
+            `;
+
+            // Build tabs
+            const tabs = [
+                { id: 'summary', label: 'Executive Summary' },
+                { id: 'detailed', label: 'Detailed Data' }
+            ];
+
+            if (state.data.matrix2025) {
+                tabs.push({ id: 'matrix2025', label: 'Matrix (2025)' });
+            }
+            if (state.data.matrixAll) {
+                tabs.push({ id: 'matrixAll', label: 'Matrix (All Time)' });
+            }
+
+            elements.tabs.innerHTML = tabs.map((tab, i) => 
+                `<button class="tab ${i === 0 ? 'active' : ''}" data-tab="${tab.id}">${tab.label}</button>`
+            ).join('');
+
+            // Tab contents
+            elements.tabContents.innerHTML = `
+                <div class="tab-content active" id="tab-summary">
+                    ${createTable(summary)}
+                </div>
+                <div class="tab-content" id="tab-detailed">
+                    ${createTable(merged.slice(0, 100))}
+                    ${merged.length > 100 ? `<p style="text-align: center; color: var(--text-muted); margin-top: 1rem;">Showing first 100 rows. Download Excel for complete data.</p>` : ''}
+                </div>
+                ${state.data.matrix2025 ? `<div class="tab-content" id="tab-matrix2025">${createMatrixTable(state.data.matrix2025)}</div>` : ''}
+                ${state.data.matrixAll ? `<div class="tab-content" id="tab-matrixAll">${createMatrixTable(state.data.matrixAll)}</div>` : ''}
+            `;
+
+            // Tab click handlers
+            elements.tabs.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    elements.tabs.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                    elements.tabContents.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                    tab.classList.add('active');
+                    document.getElementById(`tab-${tab.dataset.tab}`).classList.add('active');
+                });
+            });
+
+            elements.results.classList.add('active');
+        }
+
+        function createTable(data) {
+            if (!data || data.length === 0) {
+                return '<p style="color: var(--text-muted);">No data available</p>';
+            }
+
+            const cols = Object.keys(data[0]);
+            const numericCols = ['Views_2025', 'Events_2025', 'Views_All_Time', 'Events_All_Time'];
+
+            let html = '<div class="table-container"><table><thead><tr>';
+            cols.forEach(col => {
+                html += `<th>${col}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+
+            data.forEach(row => {
+                html += '<tr>';
+                cols.forEach(col => {
+                    const value = row[col];
+                    const isNumeric = numericCols.includes(col);
+                    const displayValue = isNumeric ? formatNumber(value || 0) : (value || '');
+                    html += `<td class="${isNumeric ? 'numeric' : ''}">${displayValue}</td>`;
+                });
+                html += '</tr>';
+            });
+
+            html += '</tbody></table></div>';
+            return html;
+        }
+
+        function createMatrixTable(matrixData) {
+            if (!matrixData) return '<p style="color: var(--text-muted);">No data available</p>';
+
+            const { matrix, languages, contentTypes, valueCols } = matrixData;
+
+            let html = '<div class="table-container"><table><thead><tr><th>Content Type</th>';
+            languages.forEach(lang => {
+                html += `<th class="numeric">${lang}</th>`;
+            });
+            html += '<th class="numeric">Total</th></tr></thead><tbody>';
+
+            contentTypes.forEach(type => {
+                valueCols.forEach((col, colIdx) => {
+                    html += '<tr>';
+                    if (colIdx === 0) {
+                        html += `<td rowspan="${valueCols.length}">${type}</td>`;
+                    }
+                    let rowTotal = 0;
+                    languages.forEach(lang => {
+                        const val = matrix[type][lang][col] || 0;
+                        rowTotal += val;
+                        html += `<td class="numeric">${formatNumber(val)}</td>`;
+                    });
+                    html += `<td class="numeric"><strong>${formatNumber(rowTotal)}</strong></td></tr>`;
+                });
+            });
+
+            html += '</tbody></table></div>';
+            return html;
+        }
+
+        // ==========================================
+        // EXCEL DOWNLOAD
+        // ==========================================
+
+        // Helper to truncate strings to Excel's max cell length (32767 chars)
+        function truncateForExcel(data) {
+            const MAX_CELL_LENGTH = 32000; // Leave some buffer
+            return data.map(row => {
+                const truncated = {};
+                for (const [key, value] of Object.entries(row)) {
+                    if (typeof value === 'string' && value.length > MAX_CELL_LENGTH) {
+                        truncated[key] = value.substring(0, MAX_CELL_LENGTH) + '...';
+                    } else {
+                        truncated[key] = value;
+                    }
+                }
+                return truncated;
+            });
+        }
+
+        function downloadExcel() {
+            try {
+                if (!state.data.merged || state.data.merged.length === 0) {
+                    log('No data to download! Please generate a report first.', 'error');
+                    return;
+                }
+                
+                const wb = XLSX.utils.book_new();
+
+                // Summary sheet
+                if (state.data.summary && state.data.summary.length > 0) {
+                    const ws1 = XLSX.utils.json_to_sheet(truncateForExcel(state.data.summary));
+                    XLSX.utils.book_append_sheet(wb, ws1, 'Executive Summary');
+                }
+
+                // Detailed data sheet
+                if (state.data.merged && state.data.merged.length > 0) {
+                    const ws2 = XLSX.utils.json_to_sheet(truncateForExcel(state.data.merged));
+                    XLSX.utils.book_append_sheet(wb, ws2, 'Detailed Data');
+                }
+
+                // Matrix sheets (simplified format)
+                if (state.data.matrix2025) {
+                    const matrixSheet = createMatrixSheetData(state.data.matrix2025);
+                    const ws3 = XLSX.utils.aoa_to_sheet(matrixSheet);
+                    XLSX.utils.book_append_sheet(wb, ws3, 'Matrix (2025)');
+                }
+
+                if (state.data.matrixAll) {
+                    const matrixSheet = createMatrixSheetData(state.data.matrixAll);
+                    const ws4 = XLSX.utils.aoa_to_sheet(matrixSheet);
+                    XLSX.utils.book_append_sheet(wb, ws4, 'Matrix (All Time)');
+                }
+
+                // Download the file
+                const date = new Date().toISOString().slice(0, 10);
+                const filename = `Filtered_Analytics_Report_${date}.xlsx`;
+                
+                // Use writeFileXLSX for better compatibility
+                XLSX.writeFile(wb, filename, { bookSST: true, compression: true });
+                
+                log('Excel file downloaded! If the filename is wrong, rename it to: ' + filename, 'success');
+            } catch (error) {
+                log(`Download failed: ${error.message}`, 'error');
+                console.error('Download error:', error);
+            }
+        }
+
+        function createMatrixSheetData(matrixData) {
+            const { matrix, languages, contentTypes, valueCols } = matrixData;
+            const rows = [];
+
+            // Header
+            rows.push(['Content Type', 'Metric', ...languages, 'Total']);
+
+            // Data
+            contentTypes.forEach(type => {
+                valueCols.forEach(col => {
+                    const row = [type, col];
+                    let total = 0;
+                    languages.forEach(lang => {
+                        const val = matrix[type][lang][col] || 0;
+                        total += val;
+                        row.push(val);
+                    });
+                    row.push(total);
+                    rows.push(row);
+                });
+            });
+
+            return rows;
+        }
+
+        // ==========================================
+        // RESET
+        // ==========================================
+
+        function reset() {
+            // Clear state
+            state.files = { fullData: null, analytics2025: null, analyticsAll: null };
+            state.data = { fullData: null, analytics2025: null, analyticsAll: null, merged: null, summary: null, matrixAll: null, matrix2025: null };
+
+            // Clear UI
+            document.querySelectorAll('.upload-zone').forEach(zone => zone.classList.remove('has-file'));
+            document.querySelectorAll('.upload-filename').forEach(name => name.textContent = '');
+            document.querySelectorAll('input[type="file"]').forEach(input => input.value = '');
+            
+            elements.results.classList.remove('active');
+            clearLog();
+            updateGenerateButton();
+        }
+
+        // ==========================================
+        // INITIALIZATION
+        // ==========================================
+
+        function init() {
+            setupFileInputs();
+            elements.btnGenerate.addEventListener('click', generateReport);
+            elements.btnReset.addEventListener('click', reset);
+            elements.btnDownload.addEventListener('click', downloadExcel);
+        }
+
+        init();
+    </script>
+</body>
+</html>
